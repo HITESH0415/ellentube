@@ -67,7 +67,7 @@ android {
             initWith(getByName("release"))
             proguardFile("proguard-r8-verification.pro")
             signingConfig = signingConfigs.getByName("debug")
-            applicationIdSuffix = ".minified"
+            applicationIdSuffix = ".debug"
             versionNameSuffix = "-minified"
             matchingFallbacks += listOf("release")
         }

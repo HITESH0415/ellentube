@@ -82,8 +82,8 @@ fun MainNavigationBar(tag: String, signedIn: Boolean, avatarAsset: String?, sele
                         MainTab.Shorts -> AppIcon.Shorts
                         MainTab.Subscriptions -> AppIcon.Subscriptions
                         MainTab.You -> AppIcon.You
-                    })
-                    AppText(stringResource(tab.labelResource), size = 11, line = 14, maxLines = 1)
+                    }, color = if (tab == selected) com.hhst.youtubelite.ui.theme.YtRed else com.hhst.youtubelite.ui.design.DesignTokens.Ink)
+                    AppText(stringResource(tab.labelResource), size = 11, line = 14, maxLines = 1, color = if (tab == selected) com.hhst.youtubelite.ui.theme.YtRed else com.hhst.youtubelite.ui.design.DesignTokens.Ink)
                 }
             }
         }
