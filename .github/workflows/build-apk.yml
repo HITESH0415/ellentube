@@ -35,11 +35,11 @@ jobs:
         run: chmod +x gradlew
 
       - name: Build Debug APK
-        run: ./gradlew :app:assembleDebug
+        run: ./gradlew :app:assembleMinifiedDebug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: ellentube-debug
-          path: app/build/outputs/apk/debug/*.apk
+          path: app/build/outputs/apk/minifiedDebug/*.apk
           if-no-files-found: error
