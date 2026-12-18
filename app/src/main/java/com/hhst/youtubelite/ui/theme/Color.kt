@@ -2,7 +2,7 @@ package com.hhst.youtubelite.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val YtRed = Color(0xFFFF0000)
+val YtRed = Color(0xFFFF2E4D)
 
 val LightPrimary = Color(0xFF0F0F0F)
 val LightOnPrimary = Color(0xFFFFFFFF)
@@ -24,6 +24,6 @@ val DarkBackground = Color.Black
 val DarkOnBackground = Color(0xFFFFFFFF)
 val DarkSurface = Color.Black
 val DarkOnSurface = Color(0xFFFFFFFF)
-val DarkSurfaceVariant = Color(0xFF272727)
+val DarkSurfaceVariant = Color(0xFF1A1A20)
 val DarkOnSurfaceVariant = Color(0xFFAAAAAA)
-val DarkOutline = Color(0xFF3A3A3A)
+val DarkOutline = Color(0xFF2A2A34)

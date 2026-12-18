@@ -109,7 +109,7 @@ class ExtensionManager(private val store: PrefStore) {
     /** Persisted appearance; System follows the OS. Applied by [AppAppearance] at startup. */
     fun themeMode(): com.hhst.youtubelite.ui.theme.ThemeMode =
         com.hhst.youtubelite.ui.theme.ThemeMode.entries.getOrElse(
-            store.getLong(prefKey(PreferenceKeys.THEME_MODE), 0L).toInt()) { com.hhst.youtubelite.ui.theme.ThemeMode.System }
+            store.getLong(prefKey(PreferenceKeys.THEME_MODE), 2L).toInt()) { com.hhst.youtubelite.ui.theme.ThemeMode.Dark }
 
     fun setThemeMode(mode: com.hhst.youtubelite.ui.theme.ThemeMode) {
         if (mode == themeMode()) return

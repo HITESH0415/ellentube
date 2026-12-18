@@ -43,7 +43,7 @@ object PlayerUi {
         else -> PlayPauseAction.Play
     }
 
-    val YtRed = Color(0xFFFF0000)
+    val YtRed = Color(0xFFFF2E4D)
     val Icon = Color.White.copy(alpha = 0.92f)
     val Unplayed = Color(0x99FFFFFF)
     val Buffered = Color.White

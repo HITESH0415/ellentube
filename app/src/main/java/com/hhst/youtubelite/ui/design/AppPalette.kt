@@ -32,7 +32,7 @@ val LightAppPalette = AppPalette(
     scrim = Color.Black.copy(alpha = 0.3f),
     menuScrim = Color.Black.copy(alpha = 0.6f),
     stateLayer = Color.Black.copy(alpha = 0.08f),
-    red = Color(0xFFFF0033),
+    red = Color(0xFFFF2E4D),
     link = Color(0xFF065FD4),
 )
 
@@ -40,14 +40,14 @@ val DarkAppPalette = AppPalette(
     background = Color.Black,
     ink = Color(0xFFF1F1F1),
     secondary = Color(0xFFAAAAAA),
-    surface = Color(0xFF212121),
-    ghost = Color(0xFF272727),
+    surface = Color(0xFF141418),
+    ghost = Color(0xFF1E1E24),
     border = Color.White.copy(alpha = 0.1f),
     navigationDivider = Color.White.copy(alpha = 0.2f),
     scrim = Color.Black.copy(alpha = 0.5f),
     menuScrim = Color.Black.copy(alpha = 0.7f),
     stateLayer = Color.White.copy(alpha = 0.08f),
-    red = Color(0xFFFF0033),
+    red = Color(0xFFFF2E4D),
     link = Color(0xFF3EA6FF),
 )
 

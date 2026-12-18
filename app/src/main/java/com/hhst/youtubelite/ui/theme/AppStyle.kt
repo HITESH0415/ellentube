@@ -16,9 +16,9 @@ enum class ThemeMode(val label: String) { System("System"), Light("Light"), Dark
 
 object AppAppearance {
     /** Resolved darkness for the Compose theme; null means "follow the system". */
-    var dark by mutableStateOf<Boolean?>(null)
+    var dark by mutableStateOf<Boolean?>(true)
         private set
-    var mode by mutableStateOf(ThemeMode.System)
+    var mode by mutableStateOf(ThemeMode.Dark)
         private set
     private val listeners = mutableListOf<() -> Unit>()
 
