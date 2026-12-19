@@ -1,4 +1,11 @@
 package com.hhst.youtubelite.library.presentation
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.platform.LocalUriHandler
+import com.hhst.youtubelite.ui.theme.YtRed
 
 import com.hhst.youtubelite.ui.design.CollapsingAppBar
 import com.hhst.youtubelite.ui.design.rememberAppBarCollapseState
@@ -128,6 +135,23 @@ private fun LibraryList(listState: LazyListState, content: LibraryContent.Ready,
                 if (signedIn) LibraryRowItem(LibraryRow.LikedVideos, AppIcon.Like) { onAction(LibraryAction.OpenLiked) }
                 LibraryRowItem(LibraryRow.Queue, AppIcon.Queue) { onAction(LibraryAction.OpenQueue) }
                 LibraryRowItem(LibraryRow.Downloads, AppIcon.Download) { onAction(LibraryAction.OpenDownloads) }
+                val tgUriHandler = LocalUriHandler.current
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { runCatching { tgUriHandler.openUri("https://t.me/HITU5644") } }
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier.size(24.dp).background(YtRed, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        AppText("T", size = 12, line = 14, weight = FontWeight.Bold, color = Color.White)
+                    }
+                    Spacer(Modifier.width(16.dp))
+                    AppText("t.me/HITU5644", size = 15, line = 20, weight = FontWeight.Medium, color = DesignTokens.Ink)
+                }
             }
         }
         when {
