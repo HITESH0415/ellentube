@@ -139,6 +139,11 @@ data class PlayerUiState(
     val castDevices: List<CastDevice> = emptyList(),
     val castFailure: com.hhst.youtubelite.cast.CastFailureReport? = null,
     val subtitleStyle: SubtitleStyle = SubtitleStyle(),
+    val autoplayEnabled: Boolean = true,
+    val sleepTimerChoice: Int = 0,
+    val sleepTimerLabel: String? = null,
+    val upNextCountdownSec: Int? = null,
+    val upNextVideoId: String? = null,
 )
 
 /**
@@ -254,6 +259,9 @@ class PlayerViewModel(
     private val sessionTrail = ArrayDeque<String>()
     private var relatedNext: Pair<String, String?>? = null
     private var relatedJob: kotlinx.coroutines.Job? = null
+    private var upNextJob: kotlinx.coroutines.Job? = null
+    private var sleepJob: kotlinx.coroutines.Job? = null
+    private var sleepAtEndOfVideo: Boolean = false
 
     init {
         val rememberedResize = if (prefs.isEnabled(PreferenceKeys.REMEMBER_RESIZE_MODE)) {
@@ -266,6 +274,7 @@ class PlayerViewModel(
         _uiState.update {
             it.copy(
                 resizeMode = resize,
+                autoplayEnabled = prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY),
                 pipAvailable = pipEnabled(),
                 subtitleStyle = SubtitleStyle.decode(
                     cache.get(KEY_SUBTITLE_STYLE, String::class.java),
@@ -974,7 +983,10 @@ class PlayerViewModel(
         if (resolved?.first == id) {
             if (requireEnded && (!engine.snapshot.value.ended || !_uiState.value.visible)) return
             val next = resolved.second
-            if (next != null && next != id) startPlayback(VideoId.watchUrl(next), keepMini = true)
+            if (next != null && next != id) {
+                if (honorAutoplay && requireEnded) beginUpNextCountdown(next)
+                else startPlayback(VideoId.watchUrl(next), keepMini = true)
+            }
             return
         }
         val token = playbackRequestSeq
@@ -992,7 +1004,10 @@ class PlayerViewModel(
                 _uiState.value.loopMode != LoopMode.QUEUE_NEXT || mediaKind != MediaKind.WATCH)) return@launch
             if (relatedNext?.first != id) relatedNext = id to next
             if (requireEnded && (!engine.snapshot.value.ended || !_uiState.value.visible)) return@launch
-            if (next != null && next != id) startPlayback(VideoId.watchUrl(next), keepMini = true)
+            if (next != null && next != id) {
+                if (honorAutoplay && requireEnded) beginUpNextCountdown(next)
+                else startPlayback(VideoId.watchUrl(next), keepMini = true)
+            }
             else refreshNavAvailability()
         }
     }
@@ -1039,6 +1054,89 @@ class PlayerViewModel(
     override fun onHideControls() =
         _uiState.update { it.copy(controlsVisible = false) }
 
+    private fun clearUpNextState() {
+        _uiState.update { it.copy(upNextCountdownSec = null, upNextVideoId = null) }
+    }
+    private fun cancelUpNextCountdown() {
+        upNextJob?.cancel(); upNextJob = null; clearUpNextState()
+    }
+    private fun beginUpNextCountdown(nextId: String) {
+        upNextJob?.cancel()
+        val token = playbackRequestSeq
+        val req = autoplayRequestId.incrementAndGet()
+        upNextJob = viewModelScope.launch {
+            for (sec in 5 downTo 1) {
+                if (req != autoplayRequestId.get() || token != playbackRequestSeq ||
+                    !engine.snapshot.value.ended || !_uiState.value.visible ||
+                    !prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) ||
+                    _uiState.value.loopMode != LoopMode.QUEUE_NEXT) {
+                    upNextJob = null; clearUpNextState(); return@launch
+                }
+                _uiState.update { it.copy(upNextCountdownSec = sec, upNextVideoId = nextId) }
+                repeat(4) {
+                    delay(250L)
+                    if (req != autoplayRequestId.get() || token != playbackRequestSeq ||
+                        !engine.snapshot.value.ended || !_uiState.value.visible) {
+                        upNextJob = null; clearUpNextState(); return@launch
+                    }
+                }
+            }
+            upNextJob = null; clearUpNextState()
+            if (req == autoplayRequestId.get() && token == playbackRequestSeq &&
+                engine.snapshot.value.ended && _uiState.value.visible &&
+                prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY) &&
+                _uiState.value.loopMode == LoopMode.QUEUE_NEXT) {
+                startPlayback(VideoId.watchUrl(nextId), keepMini = true)
+            }
+        }
+    }
+    override fun onAutoplayToggle() {
+        val next = !prefs.isEnabled(PreferenceKeys.ENABLE_AUTOPLAY)
+        prefs.setEnabled(PreferenceKeys.ENABLE_AUTOPLAY, next)
+        if (!next) { autoplayRequestId.incrementAndGet(); cancelUpNextCountdown() }
+        _uiState.update { it.copy(autoplayEnabled = next) }
+        onHint(if (next) "Autoplay on" else "Autoplay off")
+    }
+    override fun onUpNextCancel() {
+        autoplayRequestId.incrementAndGet(); cancelUpNextCountdown()
+    }
+    override fun onUpNextPlayNow() {
+        val next = _uiState.value.upNextVideoId ?: return
+        autoplayRequestId.incrementAndGet(); cancelUpNextCountdown()
+        startPlayback(VideoId.watchUrl(next), keepMini = true)
+    }
+    override fun onSleepTimer(choice: Int) {
+        sleepJob?.cancel(); sleepJob = null; sleepAtEndOfVideo = false
+        when {
+            choice == 0 -> {
+                _uiState.update { it.copy(sleepTimerChoice = 0, sleepTimerLabel = null) }
+                onHint("Sleep timer off")
+            }
+            choice == -1 -> {
+                sleepAtEndOfVideo = true
+                _uiState.update { it.copy(sleepTimerChoice = -1, sleepTimerLabel = "End of video") }
+                onHint("Sleep timer: end of video")
+            }
+            choice > 0 -> {
+                _uiState.update { it.copy(sleepTimerChoice = choice, sleepTimerLabel = "${choice}m") }
+                onHint("Sleep timer: $choice min")
+                sleepJob = viewModelScope.launch {
+                    var rem = choice * 60
+                    while (rem > 0) {
+                        val lbl = if (rem >= 60) "${(rem + 59) / 60}m" else "${rem}s"
+                        _uiState.update { it.copy(sleepTimerLabel = lbl) }
+                        val step = if (rem > 60) 60 else 1
+                        delay(step * 1000L); rem -= step
+                    }
+                    sleepJob = null
+                    autoplayRequestId.incrementAndGet(); cancelUpNextCountdown()
+                    engine.pause()
+                    _uiState.update { it.copy(sleepTimerChoice = 0, sleepTimerLabel = null) }
+                    onHint("Sleep timer ended")
+                }
+            }
+        }
+    }
     override fun onHint(text: String?) {
         _hintState.value = text
     }
@@ -1475,6 +1573,12 @@ class PlayerViewModel(
         if (mediaKind == MediaKind.SHORTS) return
         if (!engine.snapshot.value.ended || handledEndSeq == playbackRequestSeq) return
         handledEndSeq = playbackRequestSeq
+        if (sleepAtEndOfVideo) {
+            sleepAtEndOfVideo = false
+            _uiState.update { it.copy(sleepTimerChoice = 0, sleepTimerLabel = null) }
+            onHint("Sleep timer: paused at end of video")
+            return
+        }
         // Queue and playlist playback take priority over page autoplay; both
         // navigate strictly inside their own context (no stale-queue hijack).
         val queueContext = queueActive() && currentInQueue()

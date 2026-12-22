@@ -1,5 +1,7 @@
 package com.hhst.youtubelite.player.surface
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.unit.sp
 import android.view.Gravity
 import android.view.SurfaceView
 import android.widget.FrameLayout
@@ -445,6 +447,25 @@ fun PlayerSurface(
 
                 Box(Modifier.fillMaxSize().then(sidePad)) {
                     val countdown = state.sponsorCountdownSec
+                    val upNextSec = state.upNextCountdownSec
+                    if (upNextSec != null && !pip && !state.locked) {
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 56.dp)
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+                                .background(androidx.compose.ui.graphics.Color(0xE60D0D12))
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            androidx.compose.material3.Text("Up next in ${upNextSec}s", color = androidx.compose.ui.graphics.Color.White, fontSize = 13.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold)
+                            androidx.compose.material3.Text("Cancel", color = androidx.compose.ui.graphics.Color(0xFFB3B3BC), fontSize = 12.sp,
+                                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(androidx.compose.ui.graphics.Color(0x33FFFFFF)).clickable { callbacks.onUpNextCancel() }.padding(horizontal = 10.dp, vertical = 5.dp))
+                            androidx.compose.material3.Text("Play now", color = androidx.compose.ui.graphics.Color.White, fontSize = 12.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                                modifier = Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).background(PlayerUi.YtRed).clickable { callbacks.onUpNextPlayNow() }.padding(horizontal = 10.dp, vertical = 5.dp))
+                        }
+                    }
                     SubtitleCuesLayer(
                         cuesState = subtitleCuesState,
                         showChrome = showChrome,

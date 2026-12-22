@@ -58,6 +58,10 @@ interface PlayerPlaybackActions {
     fun onCastDevice(id: String)
     fun onCastFailureDismiss() {}
     fun onShareCastLink(onReady: () -> Unit = {})
+    fun onAutoplayToggle() {}
+    fun onSleepTimer(choice: Int) {}
+    fun onUpNextCancel() {}
+    fun onUpNextPlayNow() {}
     fun onCloseCastLink()
     fun onMiniClose()
     fun onMiniRestore()

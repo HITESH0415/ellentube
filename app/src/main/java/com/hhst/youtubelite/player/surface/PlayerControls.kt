@@ -208,6 +208,16 @@ fun TopBar(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(0.dp),
         ) {
+            callbacks?.let { cb ->
+                PlayerIconButton(
+                    icon = if (state.autoplayEnabled) R.drawable.ic_playback_end_next else R.drawable.ic_playback_end_pause,
+                    contentDescription = if (state.autoplayEnabled) "Autoplay on" else "Autoplay off",
+                    onClick = cb::onAutoplayToggle,
+                    modifier = Modifier.width(38.dp),
+                    iconSize = (sizing.iconDp * 5 / 6).coerceAtLeast(20),
+                    tint = if (state.autoplayEnabled) PlayerUi.YtRed else PlayerUi.Icon,
+                )
+            }
             Box {
                 PlayerIconButton(
                     icon = if (state.subtitleEnabled) {

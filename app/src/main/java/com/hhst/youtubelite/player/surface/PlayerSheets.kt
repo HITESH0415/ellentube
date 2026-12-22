@@ -69,6 +69,7 @@ sealed interface PlayerDialog {
     data object Captions : PlayerDialog
     data object Info : PlayerDialog
     data object Cast : PlayerDialog
+    data object SleepTimer : PlayerDialog
 }
 
 /** Anchored popup menus opened directly from the chrome. */
@@ -111,6 +112,8 @@ fun PlayerSheetHost(
                 onQuality = { onDismiss(); onOpenDialog(PlayerDialog.Quality) },
                 showPip = state.pipAvailable,
                 onResize = { onDismiss(); onOpenDialog(PlayerDialog.Resize) },
+                sleepTimerLabel = state.sleepTimerLabel,
+                onSleepTimer = { onDismiss(); onOpenDialog(PlayerDialog.SleepTimer) },
                 onCast = {
                     onDismiss()
                     onOpenDialog(PlayerDialog.Cast)
@@ -259,6 +262,19 @@ fun PlayerDialogHost(
             fullscreen = state.fullscreen && !state.mini,
             tag = "player-dialog-speed",
         )
+        PlayerDialog.SleepTimer -> OptionDialog(
+            title = "Sleep timer",
+            rows = listOf(
+                OptionRow(0, "Off"), OptionRow(15, "15 minutes"),
+                OptionRow(30, "30 minutes"), OptionRow(45, "45 minutes"),
+                OptionRow(60, "60 minutes"), OptionRow(-1, "End of video"),
+            ),
+            selected = state.sleepTimerChoice,
+            onPick = { it?.let(callbacks::onSleepTimer); onDismiss() },
+            onDismiss = onDismiss,
+            fullscreen = state.fullscreen && !state.mini,
+            tag = "player-dialog-sleep-timer",
+        )
         PlayerDialog.Resize -> ResizeDialog(
             selected = state.resizeMode,
             onPick = { callbacks.onResize(it); onDismiss() },
@@ -321,6 +337,8 @@ private fun MoreSheet(
     onQuality: (() -> Unit)?,
     showPip: Boolean,
     onResize: () -> Unit,
+    sleepTimerLabel: String? = null,
+    onSleepTimer: () -> Unit = {},
     onCast: () -> Unit,
     onPip: () -> Unit,
     onAudio: () -> Unit,
@@ -344,6 +362,7 @@ private fun MoreSheet(
         onQueue?.let { MoreRow(R.drawable.ic_queue, stringResource(R.string.queue), it) }
         MoreRow(R.drawable.ic_queue_add, stringResource(R.string.add_to_queue), onQueueAdd)
         onLoop?.let { MoreRow(PlayerUi.loopIcon(loopMode), stringResource(PlayerUi.loopLabelRes(loopMode)), it) }
+        MoreRow(R.drawable.ic_playback_end_pause, if (sleepTimerLabel != null) "Sleep timer ($sleepTimerLabel)" else "Sleep timer", onSleepTimer)
         MoreDivider()
         MoreRow(R.drawable.ic_cast, stringResource(R.string.cast), onCast)
         if (showPip) MoreRow(R.drawable.ic_pip, stringResource(R.string.pip), onPip)
