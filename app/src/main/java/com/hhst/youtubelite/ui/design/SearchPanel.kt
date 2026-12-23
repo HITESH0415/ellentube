@@ -91,70 +91,120 @@ internal fun SearchPanel(
         reveal.animateTo(1f, tween(motionDuration(100, motionScale), easing = LinearOutSlowInEasing))
     }
     DisposableEffect(Unit) { onDispose { keyboard?.hide() } }
-    Box(Modifier.fillMaxSize().padding(top = toolbarHeight).graphicsLayer { alpha = reveal.value }
-        .background(DesignTokens.Scrim)
-        .clickable(onClick = close).appDescription(R.string.a11y_close_search))
-    Column(Modifier.fillMaxWidth().graphicsLayer {
-        alpha = reveal.value
-        translationY = -4.dp.toPx() * (1f - reveal.value)
-    }.background(DesignTokens.Background).testTag("search-overlay").appPaneTitle(R.string.a11y_search_youtube)) {
-        Row(Modifier.fillMaxWidth().height(toolbarHeight).background(
-            if (DesignTokens.Background == Color.White) Color(0xFFF1F1F1) else DesignTokens.Surface), verticalAlignment = Alignment.CenterVertically) {
-            AppIconButton(AppIcon.Back, stringResource(R.string.a11y_back), onClick = close, modifier = Modifier.testTag("search-panel-back"))
-            Row(Modifier.weight(1f).height(fieldHeight).clip(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp))
-                .background(DesignTokens.Ghost).padding(start = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicTextField(field, { field = it; onQueryChanged(it.text) },
-                    Modifier.weight(1f).focusRequester(focus).testTag("search-input").appDescription(R.string.a11y_search_youtube),
-                    textStyle = DesignTokens.text(15, 22), singleLine = true, cursorBrush = SolidColor(DesignTokens.Ink),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSubmit(query) }),
-                    decorationBox = { inner -> Box { if (query.isEmpty()) AppText(stringResource(R.string.a11y_search_youtube), size = 15, line = 22, color = DesignTokens.Secondary); inner() } })
-                if (query.isNotEmpty()) Box(Modifier.size(50.dp, 16.dp).clickable(role = Role.Button) {
-                    onQueryChanged(""); focus.requestFocus(); keyboard?.show()
-                }.appDescription(R.string.a11y_clear_search).padding(start = 8.dp, end = 26.dp)) { AppIcon(AppIcon.Close, Modifier.size(16.dp)) }
+    Box(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                alpha = reveal.value
+                translationY = -4.dp.toPx() * (1f - reveal.value)
             }
-            Box(Modifier.size(36.dp, fieldHeight).clip(RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp)).background(DesignTokens.Ghost)
-                .clickable(role = Role.Button) { keyboard?.hide(); onSubmit(query) }
-                .appDescription(R.string.a11y_search), contentAlignment = Alignment.CenterStart) { AppIcon(AppIcon.Search) }
-            Spacer(Modifier.width(8.dp))
-            if (query.isEmpty()) Box(Modifier.padding(start = 4.dp, end = 12.dp).size(32.dp).background(DesignTokens.Ghost, CircleShape), contentAlignment = Alignment.Center) {
-                AppIconButton(AppIcon.Voice, stringResource(R.string.a11y_voice_search), modifier = Modifier.wrapContentSize(unbounded = true), diameter = 40.dp) { onVoiceSearch() }
+            .background(DesignTokens.Background)
+            .testTag("search-overlay")
+            .appPaneTitle(R.string.a11y_search_youtube)
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Row(
+                Modifier.fillMaxWidth().height(toolbarHeight).background(
+                    if (DesignTokens.Background == Color.White) Color(0xFFF1F1F1) else DesignTokens.Surface
+                ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                AppIconButton(AppIcon.Back, stringResource(R.string.a11y_back), onClick = close, modifier = Modifier.testTag("search-panel-back"))
+                Row(
+                    Modifier.weight(1f).height(fieldHeight).clip(RoundedCornerShape(topStart = 32.dp, bottomStart = 32.dp))
+                        .background(DesignTokens.Ghost).padding(start = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    BasicTextField(
+                        field,
+                        { field = it; onQueryChanged(it.text) },
+                        Modifier.weight(1f).focusRequester(focus).testTag("search-input").appDescription(R.string.a11y_search_youtube),
+                        textStyle = DesignTokens.text(15, 22),
+                        singleLine = true,
+                        cursorBrush = SolidColor(DesignTokens.Ink),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide(); onSubmit(query) }),
+                        decorationBox = { inner -> Box { if (query.isEmpty()) AppText(stringResource(R.string.a11y_search_youtube), size = 15, line = 22, color = DesignTokens.Secondary); inner() } }
+                    )
+                    if (query.isNotEmpty()) Box(
+                        Modifier.size(50.dp, 16.dp).clickable(role = Role.Button) {
+                            field = TextFieldValue("", TextRange(0))
+                            onQueryChanged(""); focus.requestFocus(); keyboard?.show()
+                        }.appDescription(R.string.a11y_clear_search).padding(start = 8.dp, end = 26.dp)
+                    ) { AppIcon(AppIcon.Close, Modifier.size(16.dp)) }
+                }
+                Box(
+                    Modifier.size(36.dp, fieldHeight).clip(RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp)).background(DesignTokens.Ghost)
+                        .clickable(role = Role.Button) { keyboard?.hide(); onSubmit(query) }
+                        .appDescription(R.string.a11y_search),
+                    contentAlignment = Alignment.CenterStart
+                ) { AppIcon(AppIcon.Search) }
+                Spacer(Modifier.width(12.dp))
+            }
+            Column(
+                Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(bottom = 76.dp).testTag("search-suggestions")
+            ) {
+                history.forEachIndexed { index, entry ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(role = Role.Button) {
+                            keyboard?.hide(); onSubmit(entry)
+                        }.testTag("history-$index"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppIcon(AppIcon.Clock, Modifier.padding(start = 14.dp, end = 6.dp).size(18.dp))
+                        BasicText(entry, Modifier.weight(1f).padding(horizontal = 8.dp), style = DesignTokens.text(15, 20), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (onRemoveHistory != null) Box(
+                            Modifier.size(44.dp).clickable(role = Role.Button) {
+                                onRemoveHistory(entry)
+                            }.appDescription(R.string.a11y_remove_from_search_history, entry),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppIcon(AppIcon.Close, Modifier.size(16.dp))
+                        }
+                    }
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.Border.copy(alpha = 0.05f)))
+                }
+                suggestions.forEachIndexed { index, suggestion ->
+                    Row(
+                        Modifier.fillMaxWidth().heightIn(min = 46.dp).clickable(role = Role.Button) {
+                            keyboard?.hide(); onSubmit(suggestion)
+                        }.testTag("suggestion-$index"),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppIcon(AppIcon.Search, Modifier.padding(start = 14.dp, end = 6.dp).size(18.dp))
+                        val prefixQuery = query.trim()
+                        val text = buildAnnotatedString {
+                            val prefix = if (prefixQuery.isNotEmpty() && suggestion.startsWith(prefixQuery, ignoreCase = true)) prefixQuery.length else suggestion.length
+                            append(suggestion.take(prefix))
+                            withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(suggestion.drop(prefix)) }
+                        }
+                        BasicText(text, Modifier.weight(1f).padding(horizontal = 8.dp), style = DesignTokens.text(15, 20), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Box(
+                            Modifier.size(44.dp).clickable(role = Role.Button) {
+                                field = TextFieldValue(suggestion, TextRange(suggestion.length))
+                                onQueryChanged(suggestion); focus.requestFocus(); keyboard?.show()
+                            }.appDescription(R.string.a11y_use_suggestion, suggestion),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            AppIcon(AppIcon.ArrowUpLeft, Modifier.size(20.dp))
+                        }
+                    }
+                    if (index < suggestions.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.Border.copy(alpha = 0.05f)))
+                }
             }
         }
-        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).testTag("search-suggestions")) {
-            history.forEachIndexed { index, entry ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 37.dp).clickable(role = Role.Button) {
-                    keyboard?.hide(); onSubmit(entry)
-                }.testTag("history-$index"), verticalAlignment = Alignment.CenterVertically) {
-                    AppIcon(AppIcon.Clock, Modifier.padding(start = 8.dp).size(16.dp))
-                    BasicText(entry, Modifier.weight(1f).padding(horizontal = 8.dp), style = DesignTokens.text(14, 17), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (onRemoveHistory != null) Box(Modifier.size(37.dp).clickable(role = Role.Button) {
-                        onRemoveHistory(entry)
-                    }.appDescription(R.string.a11y_remove_from_search_history, entry), contentAlignment = Alignment.Center) {
-                        AppIcon(AppIcon.Close, Modifier.size(14.dp))
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.Border.copy(alpha = 0.05f)))
-            }
-            suggestions.forEachIndexed { index, suggestion ->
-                Row(Modifier.fillMaxWidth().heightIn(min = 37.dp).clickable(role = Role.Button) {
-                    keyboard?.hide(); onSubmit(suggestion)
-                }.testTag("suggestion-$index"), verticalAlignment = Alignment.CenterVertically) {
-                    val prefixQuery = query.trim()
-                    val text = buildAnnotatedString {
-                        val prefix = if (suggestion.startsWith(prefixQuery, ignoreCase = true)) prefixQuery.length else suggestion.length
-                        append(suggestion.take(prefix))
-                        withStyle(SpanStyle(fontWeight = FontWeight.Medium)) { append(suggestion.drop(prefix)) }
-                    }
-                    BasicText(text, Modifier.weight(1f).padding(horizontal = 8.dp), style = DesignTokens.text(14, 17), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Box(Modifier.size(37.dp).background(DesignTokens.Border.copy(alpha = 0.05f)).clickable(role = Role.Button) {
-                        onQueryChanged(suggestion); focus.requestFocus(); keyboard?.show()
-                    }.appDescription(R.string.a11y_use_suggestion, suggestion).padding(end = 4.dp), contentAlignment = Alignment.CenterEnd) {
-                        AppIcon(AppIcon.ArrowUpLeft, Modifier.offset(y = 2.dp))
-                    }
-                }
-                if (index < suggestions.lastIndex) Box(Modifier.fillMaxWidth().height(1.dp).background(DesignTokens.Border.copy(alpha = 0.05f)))
-            }
+        Box(
+            Modifier.align(Alignment.BottomEnd)
+                .padding(end = 16.dp, bottom = 16.dp)
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(if (DesignTokens.Background == Color.White) Color(0xFFF1F1F1) else DesignTokens.Surface),
+            contentAlignment = Alignment.Center
+        ) {
+            AppIconButton(
+                AppIcon.Voice,
+                stringResource(R.string.a11y_voice_search),
+                diameter = 48.dp,
+            ) { onVoiceSearch() }
         }
     }
 }
