@@ -278,6 +278,46 @@ val appModule = module {
             nextVideo = { id -> if (com.hhst.youtubelite.data.media.ContentSource.fixtures) null
                 else get<com.hhst.youtubelite.data.media.ContentRepositories>().watch.watch(id).related
                 .firstOrNull { it.id != id }?.id },
+            loadMix = { id ->
+                if (com.hhst.youtubelite.data.media.ContentSource.fixtures) emptyList()
+                else {
+                    val repos = get<com.hhst.youtubelite.data.media.ContentRepositories>()
+                    val fromMix = try {
+                        repos.playlist.playlist("RD$id")?.entries.orEmpty()
+                            .filter { it.videoId.isNotBlank() && it.videoId != id }
+                            .map { entry ->
+                                com.hhst.youtubelite.player.QueueItem(
+                                    videoId = entry.videoId,
+                                    url = com.hhst.youtubelite.extractor.VideoId.watchUrl(entry.videoId),
+                                    title = entry.title,
+                                    author = entry.channel.takeIf { c -> c.isNotBlank() },
+                                    thumbnailUrl = entry.artwork.takeIf { a -> a.isNotBlank() },
+                                )
+                            }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    if (fromMix.isNotEmpty()) fromMix else try {
+                        repos.watch.watch(id).related
+                            .filter { it.id.isNotBlank() && it.id != id }
+                            .map { rel ->
+                                com.hhst.youtubelite.player.QueueItem(
+                                    videoId = rel.id,
+                                    url = com.hhst.youtubelite.extractor.VideoId.watchUrl(rel.id),
+                                    title = rel.title,
+                                    author = rel.channel.takeIf { c -> c.isNotBlank() },
+                                    thumbnailUrl = rel.artwork.takeIf { a -> a.isNotBlank() },
+                                )
+                            }
+                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+            },
             reporting = get(),
         )
     }

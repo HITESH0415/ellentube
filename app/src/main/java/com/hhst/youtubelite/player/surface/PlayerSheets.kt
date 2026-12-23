@@ -142,6 +142,7 @@ fun PlayerSheetHost(
                     }
                     onDismiss()
                 },
+                onStartMix = { callbacks.onStartMix(); onDismiss() },
             )
             PlayerSheet.SubtitleStyle -> SubtitleStyleEditor(
                 style = state.subtitleStyle,
@@ -347,6 +348,7 @@ private fun MoreSheet(
     onDownload: () -> Unit,
     onShare: () -> Unit,
     onQueueAdd: () -> Unit,
+    onStartMix: () -> Unit = {},
 ) {
     Column(
         Modifier
@@ -361,6 +363,7 @@ private fun MoreSheet(
         MoreDivider()
         onQueue?.let { MoreRow(R.drawable.ic_queue, stringResource(R.string.queue), it) }
         MoreRow(R.drawable.ic_queue_add, stringResource(R.string.add_to_queue), onQueueAdd)
+        MoreRow(R.drawable.ic_playback_end_shuffle, "Start mix", onStartMix)
         onLoop?.let { MoreRow(PlayerUi.loopIcon(loopMode), stringResource(PlayerUi.loopLabelRes(loopMode)), it) }
         MoreRow(R.drawable.ic_playback_end_pause, if (sleepTimerLabel != null) "Sleep timer ($sleepTimerLabel)" else "Sleep timer", onSleepTimer)
         MoreDivider()

@@ -166,6 +166,7 @@ class PlayerViewModel(
     private val nextVideo: (suspend (String) -> String?)? = null,
     private val reporting: com.hhst.youtubelite.data.media.PlaybackWatchReporting? = null,
     private val identityChanges: Flow<Long> = com.hhst.youtubelite.data.media.MediaSession.changes.map { it.generation },
+    private val loadMix: (suspend (String) -> List<QueueItem>)? = null,
 ) : ViewModel(), PlayerPlaybackActions {
 
     private val _uiState = MutableStateFlow(PlayerUiState())
@@ -248,6 +249,7 @@ class PlayerViewModel(
 
     private var playlistItems: List<QueueItem> = emptyList()
     private var playlistActive = false
+    private var mixJob: kotlinx.coroutines.Job? = null
     /** The first notification establishes the startup identity, rather than switching it. */
     private var identityGeneration: Long? = null
     @Volatile private var inShorts = false
@@ -876,6 +878,7 @@ class PlayerViewModel(
     }
 
     fun startPlaylist(items: List<QueueItem>, shuffle: Boolean = false, startId: String? = null) {
+        mixJob?.cancel()
         val clean = items.mapNotNull { item ->
             VideoId.parse(item.videoId)?.let { item.copy(videoId = it, url = VideoId.watchUrl(it)) }
         }
@@ -1043,6 +1046,7 @@ class PlayerViewModel(
     override fun onPrevious() = skipToPrevious()
 
     override fun onQueueItem(url: String) {
+        mixJob?.cancel()
         playlistActive = false
         playlistItems = emptyList()
         startPlayback(url, keepMini = true)
@@ -1139,6 +1143,47 @@ class PlayerViewModel(
     }
     override fun onHint(text: String?) {
         _hintState.value = text
+    }
+
+    override fun onStartMix() {
+        val id = playbackQueueId() ?: return
+        if (mediaKind == MediaKind.SHORTS) return
+        val loader = loadMix ?: return
+        val seedTitle = _uiState.value.title
+        val seedAuthor = _uiState.value.author
+        val token = playbackRequestSeq
+        val owner = queue.currentOwner()
+        _hintState.value = "Loading mix..."
+        mixJob?.cancel()
+        mixJob = viewModelScope.launch {
+            val candidates = try {
+                loader(id)
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                emptyList()
+            }
+            if (token != playbackRequestSeq || queue.currentOwner() != owner || playbackQueueId() != id) return@launch
+            if (mediaKind != MediaKind.WATCH) return@launch
+            val signals = MixSignals.decode(cache.get(KEY_MIX_SIGNALS, String::class.java))
+            val clean = MixRanker.rank(id, seedTitle, seedAuthor, candidates, signals).mapNotNull { item ->
+                VideoId.parse(item.videoId)?.let { vid -> item.copy(videoId = vid, url = VideoId.watchUrl(vid)) }
+            }
+            if (clean.isEmpty()) {
+                _hintState.value = "No mix videos found"
+                return@launch
+            }
+            if (!com.hhst.youtubelite.data.media.MediaSession.privateBrowsing()) {
+                cache.put(KEY_MIX_SIGNALS, signals.record(id, seedAuthor).encode(), PREF_TTL_MS)
+            }
+            val seedItem = QueueItem(id, VideoId.watchUrl(id), seedTitle, seedAuthor, VideoId.thumbnailUrl(id))
+            relatedJob?.cancel()
+            relatedNext = null
+            playlistItems = listOf(seedItem) + clean
+            playlistActive = true
+            refreshNavAvailability()
+            _hintState.value = "Mix started (${clean.size} up next)"
+        }
     }
 
     override fun onFullscreenToggle() {
@@ -1701,6 +1746,7 @@ class PlayerViewModel(
         private const val SEEK_ACCUM_WINDOW_MS = 600L
         private const val KEY_RESIZE = "player:resize_mode"
         private const val KEY_SUBTITLE_STYLE = "player:subtitle_style"
+        private const val KEY_MIX_SIGNALS = "player:mix_signals"
 
         /** Cast handoff: never wait on a stuck load forever. */
         private const val PREPARED_WAIT_TIMEOUT_MS = 30_000L

@@ -52,6 +52,7 @@ interface PlayerPlaybackActions {
     fun onQueueAdd(item: QueueItem)
     /** Video action panel "Play next": after the playing entry, moving an existing entry. */
     fun onQueueAddNext(item: QueueItem)
+    fun onStartMix() {}
     fun onRetry()
     fun onErrorDetails() {}
     fun onCastStop()
