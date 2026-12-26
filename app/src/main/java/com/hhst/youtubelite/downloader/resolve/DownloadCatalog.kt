@@ -5,6 +5,7 @@ import com.hhst.youtubelite.extractor.Format
 import com.hhst.youtubelite.extractor.MediaRequestPlan
 import com.hhst.youtubelite.extractor.Metadata
 import com.hhst.youtubelite.extractor.Stream
+import com.hhst.youtubelite.extractor.StreamClient
 import com.hhst.youtubelite.extractor.Subtitle
 import com.hhst.youtubelite.player.datasource.StreamSelection
 
@@ -90,6 +91,8 @@ interface DownloadCatalogSource {
     suspend fun catalog(videoId: String): DownloadCatalog
     suspend fun refresh(videoId: String): DownloadCatalog
     fun scope(): String = ""
+    /** Lets the shared extractor try a refused client last for this video. */
+    fun noteForbidden(videoId: String, client: StreamClient) {}
 }
 
 fun interface PoTokenEvictor {

@@ -141,7 +141,9 @@ object DownloadSelector {
             )
         }
         val cap = config.qualityCapHeight()
-        val adaptive = files.filter { it.videoOnly && DownloadCodecs.videoEnabled(it) }
+        val adaptive = StreamSelection.preferNonVr(
+            files.filter { it.videoOnly && DownloadCodecs.videoEnabled(it) },
+        )
         val chosen = pickCappedVideo(adaptive, cap, config.videoQuality)
         if (chosen != null) {
             return DownloadSelection.Ready(DownloadPlan(video = mediaChoice(videoId, chosen)))
@@ -176,7 +178,8 @@ object DownloadSelector {
         config: DownloadConfig,
         videoId: String,
     ): DownloadSelection {
-        val pool = files.filter { it.audioOnly }.ifEmpty { files.filter(StreamSelection::isMuxed) }
+        val pool = StreamSelection.preferNonVr(files.filter { it.audioOnly })
+            .ifEmpty { files.filter(StreamSelection::isMuxed) }
         val preferred = config.audioTrack
         val chosenGroup = if (!preferred.isNullOrBlank()) {
             pool.filter { AudioTrackIdentity.matches(it, preferred) }.ifEmpty {

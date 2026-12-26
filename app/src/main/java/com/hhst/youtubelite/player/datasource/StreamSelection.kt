@@ -1,6 +1,7 @@
 package com.hhst.youtubelite.player.datasource
 
 import com.hhst.youtubelite.extractor.Format
+import com.hhst.youtubelite.extractor.StreamClient
 
 object StreamSelection {
 
@@ -70,14 +71,20 @@ object StreamSelection {
      */
     fun preferPlayable(formats: List<Format>, allowAndroidVr: Boolean = false): List<Format> {
         val decodable = formats.filter(CodecCapabilities::isDecodable)
-        if (decodable.any { it.requestPlan != null }) return decodable.filter { it.requestPlan != null }
+        val planned = decodable.filter { it.requestPlan != null }
+        val plannedStable = planned.filter { !isUnstableVr(it) }
+        if (plannedStable.isNotEmpty()) return plannedStable
         val withPot = decodable.filter(::hasPoToken)
         if (withPot.isNotEmpty()) return withPot
-        val stable = decodable.filter { !isAndroidVr(it) }
+        val stable = decodable.filter { !isUnstableVr(it) }
         if (stable.isNotEmpty()) return stable
-        if (allowAndroidVr && decodable.isNotEmpty()) return decodable
+        if (allowAndroidVr) return if (planned.isNotEmpty()) planned else decodable
         return emptyList()
     }
+
+    /** Non-VR formats first; ANDROID_VR stays only when it is the sole option. */
+    fun preferNonVr(formats: List<Format>): List<Format> =
+        formats.filter { !isUnstableVr(it) }.ifEmpty { formats }
 
     fun hasPoToken(format: Format): Boolean {
         val url = format.url
@@ -85,6 +92,13 @@ object StreamSelection {
     }
 
     fun isAndroidVr(format: Format): Boolean = streamingClient(format.url) == "ANDROID_VR"
+
+    /**
+     * Adaptive URLs minted for ANDROID_VR return 403 once a read passes the ~64 s
+     * window (about 1 MB). Muxed itag 18 is window-exempt and stays usable.
+     */
+    fun isUnstableVr(format: Format): Boolean =
+        !isMuxed(format) && (isAndroidVr(format) || format.requestPlan?.client == StreamClient.ANDROID_VR)
 
     fun isMuxed(format: Format): Boolean = !format.videoOnly && !format.audioOnly
 

@@ -86,6 +86,13 @@ class YoutubeExtractionHost(
         return plan.client
     }
 
+    override fun noteClientRejected(videoId: String, client: StreamClient) {
+        clientOrder.mediaForbidden(videoId, sessions.scopeHint(), client)
+        AppLog.event(AppLog.Category.EXTRACTOR,
+            "client_media_rejected", mapOf("client" to client.name,
+                "reason" to MediaRejection.FORBIDDEN.code, "defer_ms" to 30_000))
+    }
+
     private fun cachedSession(videoId: String, catalog: Boolean, demand: PlaybackDemand?): YoutubeWebSession? {
         val suffix = ":$videoId:$catalog:${demand?.cacheKey() ?: "0:null:false:"}"
         val candidate = synchronized(streams) {

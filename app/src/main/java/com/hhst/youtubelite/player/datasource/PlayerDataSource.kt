@@ -30,7 +30,7 @@ import com.hhst.youtubelite.diagnostics.DiagnosticContext
 import com.hhst.youtubelite.diagnostics.DiagnosticDataSource
 
 /** Shared plan execution with independent Media3 byte cache and live connections. */
-class PlayerDataSource private constructor(
+class PlayerDataSource internal constructor(
     /** DASH factory, cached. */
     val ytDash: DataSource.Factory,
     /** Progressive factory, cached. */

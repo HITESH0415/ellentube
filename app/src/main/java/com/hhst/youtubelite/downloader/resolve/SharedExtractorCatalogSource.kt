@@ -1,6 +1,7 @@
 package com.hhst.youtubelite.downloader.resolve
 
 import com.hhst.youtubelite.extractor.Extractor
+import com.hhst.youtubelite.extractor.StreamClient
 import com.hhst.youtubelite.diagnostics.DiagnosticCoroutineContext
 import kotlin.coroutines.coroutineContext
 
@@ -22,5 +23,9 @@ class SharedExtractorCatalogSource(
     override suspend fun refresh(videoId: String): DownloadCatalog {
         val (metadata, stream) = extractor.awaitFreshMedia(videoId, coroutineContext[DiagnosticCoroutineContext]?.diagnostic)
         return DownloadCatalog.from(metadata, stream)
+    }
+
+    override fun noteForbidden(videoId: String, client: StreamClient) {
+        extractor.noteClientRejected(videoId, client)
     }
 }

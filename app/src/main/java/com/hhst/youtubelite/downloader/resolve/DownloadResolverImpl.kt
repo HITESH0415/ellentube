@@ -18,6 +18,7 @@ import com.hhst.youtubelite.downloader.net.DownloadRangeMode
 import com.hhst.youtubelite.downloader.net.DownloadResourceIdentity
 import com.hhst.youtubelite.downloader.net.RecoveredSource
 import com.hhst.youtubelite.extractor.MediaRequestPlan
+import com.hhst.youtubelite.extractor.StreamClient
 import com.hhst.youtubelite.downloader.net.YoutubeDownloadRequestAdapter
 import kotlinx.coroutines.CancellationException
 import java.util.concurrent.ConcurrentHashMap
@@ -92,11 +93,14 @@ class DownloadResolverImpl(
         return result.takeIf { currentTask(taskId, generation) != null }
     }
 
-    override suspend fun recoverForbidden(taskId: String, generation: Long): Boolean {
+    override suspend fun recoverForbidden(taskId: String, generation: Long): Boolean =
+        recoverForbidden(taskId, generation, rejectedClient = null)
+
+    private suspend fun recoverForbidden(taskId: String, generation: Long, rejectedClient: StreamClient?): Boolean {
         val result = refreshAfter403(taskId, generation) ?: return false
         if (result.exhausted) return false
         val task = currentTask(taskId, generation) ?: return false
-        val catalog = result.catalog ?: return false
+        val catalog = (result.catalog ?: return false).withoutClient(rejectedClient)
         return when (val selected = DownloadSelector.select(catalog, task.config)) {
             is DownloadSelection.Ready -> ready(task, generation, catalog, selected.plan) is DownloadResolveOutcome.Ready
             is DownloadSelection.Failed -> false
@@ -104,9 +108,11 @@ class DownloadResolverImpl(
     }
 
     suspend fun recoverSource(taskId: String, generation: Long, identity: String?): RecoveredSource? {
-        if (currentTask(taskId, generation) == null) return null
+        val task = currentTask(taskId, generation) ?: return null
         val previous = sourcesOf(taskId, generation).firstOrNull { it.resourceIdentity == identity }
-        val ok = recoverForbidden(taskId, generation)
+        val rejectedClient = previous?.requestPlan?.client
+        if (rejectedClient != null) catalogs.noteForbidden(task.videoId, rejectedClient)
+        val ok = recoverForbidden(taskId, generation, rejectedClient)
         val snapshot = repository.transact { snapshot(taskId)?.takeIf { it.task.accepts(generation) } } ?: return null
         // Strict identity match only: a first-source fallback could hand an audio
         // refresh a video URL and splice foreign bytes.
@@ -219,6 +225,12 @@ class DownloadResolverImpl(
             } else failed.reason.name,
         )
         return DownloadResolveOutcome.Failed(failed.reason.name)
+    }
+
+    private fun DownloadCatalog.withoutClient(client: StreamClient?): DownloadCatalog {
+        if (client == null) return this
+        val kept = formats.filter { it.requestPlan?.client != client }
+        return if (kept.isEmpty()) this else copy(formats = kept)
     }
 
     private suspend fun currentTask(taskId: String, generation: Long): DownloadTask? =

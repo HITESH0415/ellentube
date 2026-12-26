@@ -41,14 +41,32 @@ import kotlinx.coroutines.Dispatchers
  * Live manifest updates and all child requests inherit the same session and profile;
  * sources from the legacy Java adapter retain its compatibility selection rules.
  */
+/** Test seam: returns a stub Media3 source for the adaptive formats resolve() chose. */
+internal interface ResolverSourceBuilder {
+    fun adaptive(videos: List<Format>, audio: Format): MediaSource
+}
+
 @UnstableApi
-class MediaSourceResolver(
+class MediaSourceResolver private constructor(
     private val dataSources: PlayerDataSource,
     /** Player bandwidth estimate for the HLS start-variant order; null keeps the manifest order. */
-    private val startupBandwidth: (() -> Long)? = null,
-    private val startupVideoSupport: ((MediaFormat) -> Int)? = null,
-    private val diagnosticContext: DiagnosticContext? = null,
+    private val startupBandwidth: (() -> Long)?,
+    private val startupVideoSupport: ((MediaFormat) -> Int)?,
+    private val diagnosticContext: DiagnosticContext?,
+    /** Null uses the real Media3 source builders. */
+    private val sourceBuilder: ResolverSourceBuilder?,
 ) {
+    constructor(
+        dataSources: PlayerDataSource,
+        startupBandwidth: (() -> Long)? = null,
+        startupVideoSupport: ((MediaFormat) -> Int)? = null,
+        diagnosticContext: DiagnosticContext? = null,
+    ) : this(dataSources, startupBandwidth, startupVideoSupport, diagnosticContext, null)
+
+    /** Test seam: replaces the adaptive Media3 source builder. */
+    internal constructor(dataSources: PlayerDataSource, sourceBuilder: ResolverSourceBuilder) :
+        this(dataSources, null, null, null, sourceBuilder)
+
     @Volatile private var startupParameters: (() -> TrackSelectionParameters)? = null
     @Volatile private var subtitleLoadError: ((DiagnosticContext?, IOException) -> Unit)? = null
 
@@ -119,7 +137,7 @@ class MediaSourceResolver(
         if (diagnosticContext != null || onSlowInitialRead != null) {
             var sources = diagnosticContext?.let(dataSources::withDiagnostics) ?: dataSources
             onSlowInitialRead?.let { sources = sources.withSlowInitialRead(it) }
-            val scoped = MediaSourceResolver(sources, startupBandwidth, startupVideoSupport, diagnosticContext)
+            val scoped = MediaSourceResolver(sources, startupBandwidth, startupVideoSupport, diagnosticContext, sourceBuilder)
             startupParameters?.let(scoped::configureStartupTrackSelection)
             subtitleLoadError?.let(scoped::configureSubtitleLoadError)
             return scoped.resolve(stream, metadata, preferredQuality, audioTrackKey, forceMuxed, subtitleKey, excludeClient)
@@ -243,6 +261,34 @@ class MediaSourceResolver(
             )
         }
 
+        // 9. Last resort: window-bound ANDROID_VR formats. Pot-less adaptive VR
+        //    URLs 403 after the ~64 s read window, so use them only when no other
+        //    client can play the video.
+        if (!forceMuxed) {
+            adaptive(
+                formats, subtitles, durationMs, preferredQuality, audioTrackKey,
+                requirePoToken = false, allowAndroidVr = true, meta = meta,
+            )?.let { return it }
+        }
+        pickMuxed(formats, allowVr = true, preferredQuality)?.let { muxed ->
+            return Resolved(
+                withSubtitles(singleFormatSource(muxed, durationMs, meta), subtitles),
+                muxed, null,
+            )
+        }
+        if (!forceMuxed) {
+            val vrAudio = StreamSelection.preferPlayable(
+                StreamSelection.audioCandidates(formats.filter { it.audioOnly }, audioTrackKey),
+                allowAndroidVr = true,
+            ).maxByOrNull { it.bitrate }
+            if (vrAudio != null) {
+                return Resolved(
+                    withSubtitles(singleFormatSource(vrAudio, durationMs, meta), subtitles),
+                    null, vrAudio,
+                )
+            }
+        }
+
         throw IllegalStateException("No playable stream formats")
     }
 
@@ -284,7 +330,8 @@ class MediaSourceResolver(
         // Never null for a non-empty pool (falls back to best).
         val video = StreamSelection.selectVideo(videoPool, preferredQuality) ?: return null
         return Resolved(
-            mediaSource = mergedAdaptive(videoPool, audio, subtitles, durationMs, meta),
+            mediaSource = sourceBuilder?.adaptive(videoPool, audio)
+                ?: mergedAdaptive(videoPool, audio, subtitles, durationMs, meta),
             videoFormat = video,
             audioFormat = audio,
             videoFormats = videoPool,

@@ -27,6 +27,8 @@ interface PlaybackHost {
     fun recoveryScope(): String
     /** Feedback is accepted only when the failed request has an exact, current client plan. */
     fun noteMediaRejected(videoId: String, url: String, reason: MediaRejection, diagnosticContext: DiagnosticContext?): StreamClient? = null
+    /** Defers a client whose media URL was refused, without a request-plan lookup. */
+    fun noteClientRejected(videoId: String, client: StreamClient) {}
     /** Compiles the solver ahead of playback using an already captured configuration. */
     fun initialize(): Boolean = false
     /** Captures this identity's configuration and compiles the solver before playback starts. */
@@ -58,6 +60,9 @@ class Extractor(
     }
     fun noteMediaRejected(videoId: String, url: String, reason: MediaRejection, diagnosticContext: DiagnosticContext? = null): StreamClient? =
         host?.noteMediaRejected(videoId, url, reason, diagnosticContext)
+    fun noteClientRejected(videoId: String, client: StreamClient) {
+        host?.noteClientRejected(videoId, client)
+    }
     fun extractionDiagnostics(): String = host?.extractionDiagnostics().orEmpty()
     fun recoveryScope(): String = host?.recoveryScope().orEmpty()
 
